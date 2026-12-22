@@ -9,6 +9,11 @@ struct ProjectGroupPicker: View {
     @Environment(Repositories.self) private var repositories
     @Query(sort: \ProjectGroup.name) private var allGroups: [ProjectGroup]
     @State private var newGroupName = ""
+
+    /// Archived groups stay listed only while attached, so they can still be removed from the project.
+    private var visibleGroups: [ProjectGroup] {
+        allGroups.filter { !$0.isArchived || isAttached($0) }
+    }
     @State private var errorMessage: String?
 
     var body: some View {
@@ -16,13 +21,13 @@ struct ProjectGroupPicker: View {
             Text("Groups")
                 .font(.headline)
 
-            if allGroups.isEmpty {
+            if visibleGroups.isEmpty {
                 Text("No groups yet. Create one below.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
                 VStack(alignment: .leading, spacing: 2) {
-                    ForEach(allGroups) { group in
+                    ForEach(visibleGroups) { group in
                         Button {
                             toggle(group)
                         } label: {
