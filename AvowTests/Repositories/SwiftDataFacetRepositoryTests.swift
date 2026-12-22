@@ -149,4 +149,38 @@ struct SwiftDataFacetRepositoryTests {
 
         #expect(names == ["alpha", "bravo", "charlie"])
     }
+
+ 
+    @Test func archive_marksFacetArchivedAndKeepsTasks() throws {
+        let (repo, context) = try makeRepository()
+        let task = makeTask(in: context)
+        let facet = try repo.findOrCreate(named: "MTG")
+        try repo.attach(facet, to: task)
+
+        try repo.archive(facet)
+
+        #expect(facet.isArchived)
+        #expect(task.facets.map(\.id) == [facet.id])
+    }
+
+    @Test func unarchive_clearsFlag() throws {
+        let (repo, _) = try makeRepository()
+        let facet = try repo.findOrCreate(named: "MTG")
+        try repo.archive(facet)
+
+        try repo.unarchive(facet)
+
+        #expect(!facet.isArchived)
+    }
+
+    @Test func findOrCreate_unarchivesExistingArchivedFacet() throws {
+        let (repo, _) = try makeRepository()
+        let facet = try repo.findOrCreate(named: "MTG")
+        try repo.archive(facet)
+
+        let again = try repo.findOrCreate(named: "MTG")
+
+        #expect(again.id == facet.id)
+        #expect(!again.isArchived)
+    }
 }

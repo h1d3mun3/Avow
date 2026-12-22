@@ -11,6 +11,8 @@ final class Facet {
     @Attribute(.unique)
     var name: String
     var createdAt: Date
+    /// Archived facets are hidden from pickers and suggestions but keep their tasks and time.
+    var isArchived: Bool = false
 
     @Relationship(inverse: \Task.facets)
     var tasks: [Task]

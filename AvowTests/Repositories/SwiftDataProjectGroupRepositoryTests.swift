@@ -159,4 +159,38 @@ struct SwiftDataProjectGroupRepositoryTests {
 
         #expect(names == ["alpha", "bravo", "charlie"])
     }
+
+ 
+    @Test func archive_marksGroupArchivedAndKeepsProjects() throws {
+        let (repo, context) = try makeRepository()
+        let project = makeProject(in: context)
+        let group = try repo.findOrCreate(named: "Client A")
+        try repo.attach(group, to: project)
+
+        try repo.archive(group)
+
+        #expect(group.isArchived)
+        #expect(project.projectGroups.map(\.id) == [group.id])
+    }
+
+    @Test func unarchive_clearsFlag() throws {
+        let (repo, _) = try makeRepository()
+        let group = try repo.findOrCreate(named: "Client A")
+        try repo.archive(group)
+
+        try repo.unarchive(group)
+
+        #expect(!group.isArchived)
+    }
+
+    @Test func findOrCreate_unarchivesExistingArchivedGroup() throws {
+        let (repo, _) = try makeRepository()
+        let group = try repo.findOrCreate(named: "Client A")
+        try repo.archive(group)
+
+        let again = try repo.findOrCreate(named: "Client A")
+
+        #expect(again.id == group.id)
+        #expect(!again.isArchived)
+    }
 }
