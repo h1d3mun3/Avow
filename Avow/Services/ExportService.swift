@@ -39,14 +39,16 @@ struct ExportService {
                 ExportSchema.ExportFacet(
                     id: facet.id,
                     name: facet.name,
-                    createdAt: facet.createdAt
+                    createdAt: facet.createdAt,
+                    isArchived: facet.isArchived
                 )
             },
             projectGroups: allGroups.map { group in
                 ExportSchema.ExportProjectGroup(
                     id: group.id,
                     name: group.name,
-                    createdAt: group.createdAt
+                    createdAt: group.createdAt,
+                    isArchived: group.isArchived
                 )
             },
             // Sort by the user's manual ordering and stable secondary keys so re-exporting

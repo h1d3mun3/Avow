@@ -262,4 +262,38 @@ struct ImportServiceTests {
             try ImportService(context: dest).importJSON(Data("not json".utf8), mode: .merge)
         }
     }
+
+ 
+    @Test func importJSON_roundTripsArchivedFacetAndGroup() throws {
+        let source = try makeInMemoryContext()
+        let facet = Facet(name: "Coding")
+        facet.isArchived = true
+        let group = ProjectGroup(name: "Client A")
+        group.isArchived = true
+        source.insert(facet)
+        source.insert(group)
+        try source.save()
+
+        let data = try ExportService().buildJSONData(from: [], facets: [facet], projectGroups: [group])
+        let dest = try makeInMemoryContext()
+        try ImportService(context: dest).importJSON(data, mode: .merge)
+
+        #expect(try dest.fetch(FetchDescriptor<Facet>()).first?.isArchived == true)
+        #expect(try dest.fetch(FetchDescriptor<ProjectGroup>()).first?.isArchived == true)
+    }
+
+    @Test func importJSON_version3FileWithoutIsArchived_importsAsNotArchived() throws {
+        let json = """
+        {"version": 3, "exportedAt": "2023-11-14T22:13:20Z",
+         "facets": [{"id": "11111111-1111-1111-1111-111111111111", "name": "Old", "createdAt": "2023-11-14T22:13:20Z"}],
+         "projectGroups": [{"id": "22222222-2222-2222-2222-222222222222", "name": "OldGroup", "createdAt": "2023-11-14T22:13:20Z"}],
+         "projects": []}
+        """
+        let dest = try makeInMemoryContext()
+
+        try ImportService(context: dest).importJSON(Data(json.utf8), mode: .merge)
+
+        #expect(try dest.fetch(FetchDescriptor<Facet>()).first?.isArchived == false)
+        #expect(try dest.fetch(FetchDescriptor<ProjectGroup>()).first?.isArchived == false)
+    }
 }
