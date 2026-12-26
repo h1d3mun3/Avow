@@ -157,9 +157,13 @@ struct SettingsView: View {
             panel.allowedContentTypes = [.json]
             panel.nameFieldStringValue = Self.exportFilename(ext: "json")
 
-            if panel.runModal() == .OK, let url = panel.url {
-                try data.write(to: url)
-                statusMessage = "Exported successfully."
+            present(panel) { url in
+                do {
+                    try data.write(to: url)
+                    statusMessage = "Exported successfully."
+                } catch {
+                    errorMessage = error.localizedDescription
+                }
             }
         } catch {
             errorMessage = error.localizedDescription
@@ -177,9 +181,13 @@ struct SettingsView: View {
             panel.allowedContentTypes = [.commaSeparatedText]
             panel.nameFieldStringValue = Self.exportFilename(ext: "csv")
 
-            if panel.runModal() == .OK, let url = panel.url {
-                try csv.write(to: url, atomically: true, encoding: .utf8)
-                statusMessage = "Exported successfully."
+            present(panel) { url in
+                do {
+                    try csv.write(to: url, atomically: true, encoding: .utf8)
+                    statusMessage = "Exported successfully."
+                } catch {
+                    errorMessage = error.localizedDescription
+                }
             }
         } catch {
             errorMessage = error.localizedDescription
@@ -196,8 +204,24 @@ struct SettingsView: View {
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
 
-        if panel.runModal() == .OK, let url = panel.url {
-            pendingImportURL = url
+        present(panel) { pendingImportURL = $0 }
+    }
+
+    /// Shows a save or open panel as a sheet on the Settings window and passes on the chosen URL.
+    ///
+    /// A free-standing panel (`runModal()`) isn't tied to Settings, so with Stage Manager on,
+    /// closing it could send the Settings window off to the side.
+    private func present(_ panel: NSSavePanel, onPick: @escaping (URL) -> Void) {
+        let completion: (NSApplication.ModalResponse) -> Void = { response in
+            // Take the sheet down first: `onPick` may present a dialog on the same window.
+            panel.orderOut(nil)
+            if response == .OK, let url = panel.url { onPick(url) }
+        }
+        // The panel is opened by a click in Settings, so that is the key window.
+        if let window = NSApp.keyWindow {
+            panel.beginSheetModal(for: window, completionHandler: completion)
+        } else {
+            panel.begin(completionHandler: completion)
         }
     }
 
