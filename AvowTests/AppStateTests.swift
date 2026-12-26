@@ -157,6 +157,30 @@ struct AppStateTests {
         #expect(appState.tick == tickBefore + 1)
     }
 
+    // MARK: - releaseActiveEntry
+
+    @Test func releaseActiveEntry_dropsEntryWithoutStoppingIt() throws {
+        let clock = ManualClock()
+        let fake = FakeTimeEntryRepository()
+        let running = TimeEntry(task: Task(name: "T", project: Project(name: "P")))
+        fake.running = running
+        let appState = AppState(clock: clock, timeEntries: fake)
+        appState.restoreActiveEntry()
+
+        appState.releaseActiveEntry()
+
+        #expect(appState.activeEntry == nil)
+        #expect(fake.stoppedEntries.isEmpty)
+        #expect(running.endDate == nil)
+        let tickBefore = appState.tick
+        clock.advance()
+        #expect(appState.tick == tickBefore)
+
+        // A rolled-back deletion leaves the entry running, so restoring picks it up again.
+        appState.restoreActiveEntry()
+        #expect(appState.activeEntry?.id == running.id)
+    }
+
     // MARK: - Silent failure (repository errors are swallowed)
 
     @Test func startTracking_whenStartThrows_leavesNoActiveEntry() throws {

@@ -8,6 +8,8 @@ struct SettingsView: View {
     @Environment(Repositories.self) private var repositories
     @Environment(HotkeySettings.self) private var hotkeySettings
     @Environment(TimeRoundingSettings.self) private var roundingSettings
+    @Environment(AppState.self) private var appState
+    @Environment(DashboardNavigation.self) private var navigation
 
     @State private var showingResetConfirmation = false
     @State private var statusMessage: String?
@@ -18,109 +20,108 @@ struct SettingsView: View {
         @Bindable var hotkeySettings = hotkeySettings
         @Bindable var roundingSettings = roundingSettings
 
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                    // Shortcuts
-                    SettingsSection(title: "Shortcuts") {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Quick panel")
-                                    .font(.subheadline)
-                                Text("Open the quick task switcher from anywhere.")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            HotkeyRecorder(preference: $hotkeySettings.preference)
-                                .frame(width: 130, height: 24)
-                        }
-                    }
-
-                    // Time display
-                    SettingsSection(title: "Time display") {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Round summaries to the minute")
-                                    .font(.subheadline)
-                                Text("Display whole minutes so each entry and its total always add up. Stored times keep full precision.")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Toggle("", isOn: $roundingSettings.roundToMinute)
-                                .labelsHidden()
-                                .toggleStyle(.switch)
-                                .accessibilityLabel("Round summaries to the minute")
-                        }
-                    }
-
-                    // Backup & restore (JSON is a faithful round trip)
-                    SettingsSection(title: "Export & import") {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Back up everything to a JSON file and restore it later.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            HStack(spacing: 8) {
-                                Button {
-                                    exportJSON()
-                                } label: {
-                                    Label("Export JSON", systemImage: "arrow.down.doc")
-                                        .font(.caption)
-                                }
-                                Button {
-                                    beginImport()
-                                } label: {
-                                    Label("Import JSON", systemImage: "arrow.up.doc")
-                                        .font(.caption)
-                                }
-                            }
-                        }
-                    }
-
-                    // Reports — CSV is export-only, for spreadsheet analysis
-                    SettingsSection(title: "Reports") {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Export a CSV of all time entries to analyze in a spreadsheet (Excel, Numbers).")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Button {
-                                exportCSV()
-                            } label: {
-                                Label("Export CSV", systemImage: "tablecells")
-                                    .font(.caption)
-                            }
-                        }
-                    }
-
-                    if let message = statusMessage {
-                        Text(message)
+        return VStack(alignment: .leading, spacing: 24) {
+            // Shortcuts
+            SettingsSection(title: "Shortcuts") {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Quick panel")
+                            .font(.subheadline)
+                        Text("Open the quick task switcher from anywhere.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
+                    Spacer()
+                    HotkeyRecorder(preference: $hotkeySettings.preference)
+                        .frame(width: 130, height: 24)
+                }
+            }
 
-                    // Danger zone
-                    SettingsSection(title: "Danger zone") {
-                        HStack {
-                            VStack(alignment: .leading) {
-                                Text("Reset all data")
-                                    .font(.subheadline)
-                                Text("Delete all projects, tasks, time entries, and facets")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Button(role: .destructive) {
-                                showingResetConfirmation = true
-                            } label: {
-                                Label("Reset", systemImage: "trash")
-                                    .font(.caption)
-                            }
+            // Time display
+            SettingsSection(title: "Time display") {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Round summaries to the minute")
+                            .font(.subheadline)
+                        Text("Display whole minutes so each entry and its total always add up. Stored times keep full precision.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Toggle("", isOn: $roundingSettings.roundToMinute)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .accessibilityLabel("Round summaries to the minute")
+                }
+            }
+
+            // Backup & restore (JSON is a faithful round trip)
+            SettingsSection(title: "Export & import") {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Back up everything to a JSON file and restore it later.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    HStack(spacing: 8) {
+                        Button {
+                            exportJSON()
+                        } label: {
+                            Label("Export JSON", systemImage: "arrow.down.doc")
+                                .font(.caption)
+                        }
+                        Button {
+                            beginImport()
+                        } label: {
+                            Label("Import JSON", systemImage: "arrow.up.doc")
+                                .font(.caption)
                         }
                     }
+                }
             }
-            .padding()
+
+            // Reports — CSV is export-only, for spreadsheet analysis
+            SettingsSection(title: "Reports") {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Export a CSV of all time entries to analyze in a spreadsheet (Excel, Numbers).")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Button {
+                        exportCSV()
+                    } label: {
+                        Label("Export CSV", systemImage: "tablecells")
+                            .font(.caption)
+                    }
+                }
+            }
+
+            if let message = statusMessage {
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            // Danger zone
+            SettingsSection(title: "Danger zone") {
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text("Reset all data")
+                            .font(.subheadline)
+                        Text("Delete all projects, tasks, time entries, and facets")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button(role: .destructive) {
+                        showingResetConfirmation = true
+                    } label: {
+                        Label("Reset", systemImage: "trash")
+                            .font(.caption)
+                    }
+                }
+            }
         }
-        .navigationTitle("Settings")
+        .padding(20)
+        .frame(width: 480)
+        .fixedSize(horizontal: false, vertical: true)
         .alert("Reset all data?", isPresented: $showingResetConfirmation) {
             Button("Cancel", role: .cancel) {}
             Button("Reset", role: .destructive) { resetAllData() }
@@ -203,6 +204,8 @@ struct SettingsView: View {
     private func performImport(_ url: URL, mode: ImportService.Mode) {
         statusMessage = nil
         errorMessage = nil
+        if mode == .replace { releaseModels() }
+        defer { if mode == .replace { appState.restoreActiveEntry() } }
         do {
             try ImportService(context: modelContext).importJSON(from: url, mode: mode)
             statusMessage = "Imported successfully."
@@ -220,7 +223,16 @@ struct SettingsView: View {
         return "avow-export-\(formatter.string(from: .now)).\(ext)"
     }
 
+    /// The Dashboard and the menu bar stay live while this window is open, so make them let go of
+    /// every model before the store is wiped.
+    private func releaseModels() {
+        navigation.leaveModelPage()
+        appState.releaseActiveEntry()
+    }
+
     private func resetAllData() {
+        releaseModels()
+        defer { appState.restoreActiveEntry() }
         do {
             try DataAdminService(context: modelContext).deleteAllData()
         } catch {

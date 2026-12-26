@@ -17,6 +17,7 @@ enum WindowID { static let dashboard = "dashboard"; static let dashboardTitle = 
 
 class AppDelegate: NSObject, NSApplicationDelegate {
     var openWindow: ((String) -> Void)?
+    var openSettings: (() -> Void)?
     var quickPanel: QuickPanelController?
     var menuBarStatus: MenuBarStatusController?
 
@@ -42,6 +43,7 @@ struct AvowApp: App {
     @State private var appState: AppState
     @State private var hotkeySettings = HotkeySettings()
     @State private var roundingSettings = TimeRoundingSettings()
+    @State private var navigation = DashboardNavigation()
 
     init() {
         let schema = Schema([
@@ -89,6 +91,7 @@ struct AvowApp: App {
                 .environment(repositories)
                 .environment(hotkeySettings)
                 .environment(roundingSettings)
+                .environment(navigation)
                 .modelContainer(modelContainer)
                 .background(
                     AppLaunchSetup(
@@ -103,6 +106,18 @@ struct AvowApp: App {
         .defaultSize(width: 900, height: 600)
         .defaultPosition(.center)
         .commands { AppCommands() }
+
+        // Provides the standard App-menu "Settings…" item (⌘,), which also works while the
+        // Dashboard window is closed.
+        Settings {
+            SettingsView()
+                .environment(appState)
+                .environment(repositories)
+                .environment(hotkeySettings)
+                .environment(roundingSettings)
+                .environment(navigation)
+                .modelContainer(modelContainer)
+        }
     }
 }
 
@@ -110,9 +125,11 @@ struct AvowApp: App {
 
 // Runs once at launch: wires openWindow into AppDelegate (so Dock icon clicks can reopen the
 // Dashboard window after it's been closed), and installs the global-hotkey quick panel and the
-// menu bar status item. Needs to live inside a Scene's content to access the openWindow action.
+// menu bar status item. Needs to live inside a Scene's content to access the openWindow and
+// openSettings actions.
 private struct AppLaunchSetup: View {
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
     let appDelegate: AppDelegate
     let modelContainer: ModelContainer
     let repositories: Repositories
@@ -123,6 +140,7 @@ private struct AppLaunchSetup: View {
         Color.clear
             .onAppear { [appDelegate] in
                 appDelegate.openWindow = { id in openWindow(id: id) }
+                appDelegate.openSettings = { openSettings() }
                 openWindow(id: WindowID.dashboard)
 
                 if appDelegate.quickPanel == nil {
@@ -139,7 +157,8 @@ private struct AppLaunchSetup: View {
                         modelContainer: modelContainer,
                         repositories: repositories,
                         appState: appState,
-                        openDashboard: { [weak appDelegate] in appDelegate?.openWindow?(WindowID.dashboard) }
+                        openDashboard: { [weak appDelegate] in appDelegate?.openWindow?(WindowID.dashboard) },
+                        openSettings: { [weak appDelegate] in appDelegate?.openSettings?() }
                     )
                 }
             }
