@@ -29,7 +29,12 @@ final class HotkeyRecorderView: NSView {
     override var acceptsFirstResponder: Bool { true }
     override var isFlipped: Bool { true }
 
+    private var isHandlingClick = false
+
+    /// AppKit focuses the first eligible view when a window opens. Refuse that automatic focus:
+    /// it would start recording, and the next ⌘W would become the hotkey. Only a click or Tab counts.
     override func becomeFirstResponder() -> Bool {
+        guard isHandlingClick || Self.isTabPress(NSApp.currentEvent) else { return false }
         isRecording = true
         return true
     }
@@ -39,12 +44,34 @@ final class HotkeyRecorderView: NSView {
         return true
     }
 
+    // A closed Settings window keeps its first responder, so without this, closing it mid-recording
+    // would reopen it still recording.
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        let center = NotificationCenter.default
+        center.removeObserver(self, name: NSWindow.willCloseNotification, object: nil)
+        if let newWindow {
+            center.addObserver(self, selector: #selector(windowWillClose), name: NSWindow.willCloseNotification, object: newWindow)
+        }
+    }
+
+    @objc private func windowWillClose(_ notification: Notification) {
+        if isRecording { window?.makeFirstResponder(nil) }
+    }
+
     override func mouseDown(with event: NSEvent) {
         if isRecording {
             window?.makeFirstResponder(nil)
         } else {
+            isHandlingClick = true
             window?.makeFirstResponder(self)
+            isHandlingClick = false
         }
+    }
+
+    private static func isTabPress(_ event: NSEvent?) -> Bool {
+        guard let event, event.type == .keyDown else { return false }
+        return Int(event.keyCode) == kVK_Tab
     }
 
     override func keyDown(with event: NSEvent) {

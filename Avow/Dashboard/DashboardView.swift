@@ -21,6 +21,15 @@ struct DashboardView: View {
     }
 
     var body: some View {
+        if navigation.isUnloaded {
+            Color.clear
+        } else {
+            content
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         @Bindable var navigation = navigation
 
         NavigationSplitView {

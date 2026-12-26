@@ -204,13 +204,17 @@ struct SettingsView: View {
     private func performImport(_ url: URL, mode: ImportService.Mode) {
         statusMessage = nil
         errorMessage = nil
-        if mode == .replace { releaseModels() }
-        defer { if mode == .replace { appState.restoreActiveEntry() } }
-        do {
-            try ImportService(context: modelContext).importJSON(from: url, mode: mode)
-            statusMessage = "Imported successfully."
-        } catch {
-            errorMessage = error.localizedDescription
+        let runImport = {
+            do {
+                try ImportService(context: modelContext).importJSON(from: url, mode: mode)
+                statusMessage = "Imported successfully."
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+        switch mode {
+        case .merge: runImport()
+        case .replace: withModelsReleased(runImport)
         }
     }
 
@@ -223,20 +227,23 @@ struct SettingsView: View {
         return "avow-export-\(formatter.string(from: .now)).\(ext)"
     }
 
-    /// The Dashboard and the menu bar stay live while this window is open, so make them let go of
-    /// every model before the store is wiped.
-    private func releaseModels() {
-        navigation.leaveModelPage()
-        appState.releaseActiveEntry()
+    /// The Dashboard and the menu bar timer stay live while this window is open, so make them let
+    /// go of every model while `work` wipes the store.
+    private func withModelsReleased(_ work: () -> Void) {
+        navigation.whileUnloaded {
+            appState.releaseActiveEntry()
+            work()
+            appState.restoreActiveEntry()
+        }
     }
 
     private func resetAllData() {
-        releaseModels()
-        defer { appState.restoreActiveEntry() }
-        do {
-            try DataAdminService(context: modelContext).deleteAllData()
-        } catch {
-            errorMessage = error.localizedDescription
+        withModelsReleased {
+            do {
+                try DataAdminService(context: modelContext).deleteAllData()
+            } catch {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 }
