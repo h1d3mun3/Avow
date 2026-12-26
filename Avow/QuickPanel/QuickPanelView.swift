@@ -74,8 +74,8 @@ struct QuickPanelView: View {
             for: query,
             context: NewTaskPlan.Context(
                 projects: unarchivedProjects,
-                facets: allFacets,
-                groups: allGroups,
+                facets: allFacets.filter { !$0.isArchived },
+                groups: allGroups.filter { !$0.isArchived },
                 defaultProject: defaultProject
             )
         )

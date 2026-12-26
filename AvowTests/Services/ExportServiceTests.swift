@@ -182,7 +182,7 @@ struct ExportServiceTests {
         decoder.dateDecodingStrategy = .iso8601
         let decoded = try decoder.decode(ExportSchema.self, from: data)
         #expect(decoded.version == ExportSchema.version)
-        #expect(decoded.version == 3)
+        #expect(decoded.version == 4)
         #expect(decoded.projects.isEmpty)
         #expect(decoded.facets.isEmpty)
         #expect(decoded.projectGroups.isEmpty)

@@ -9,6 +9,11 @@ struct FacetPicker: View {
     @Environment(Repositories.self) private var repositories
     @Query(sort: \Facet.name) private var allFacets: [Facet]
     @State private var newFacetName = ""
+
+    /// Archived facets stay listed only while attached, so they can still be removed from the task.
+    private var visibleFacets: [Facet] {
+        allFacets.filter { !$0.isArchived || isAttached($0) }
+    }
     @State private var errorMessage: String?
 
     var body: some View {
@@ -16,13 +21,13 @@ struct FacetPicker: View {
             Text("Facets")
                 .font(.headline)
 
-            if allFacets.isEmpty {
+            if visibleFacets.isEmpty {
                 Text("No facets yet. Create one below.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
                 VStack(alignment: .leading, spacing: 2) {
-                    ForEach(allFacets) { facet in
+                    ForEach(visibleFacets) { facet in
                         Button {
                             toggle(facet)
                         } label: {

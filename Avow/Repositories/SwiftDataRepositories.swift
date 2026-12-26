@@ -99,7 +99,13 @@ struct SwiftDataFacetRepository: FacetRepository {
         let existing = try context.fetch(
             FetchDescriptor<Facet>(predicate: #Predicate { $0.name == trimmed })
         ).first
-        if let existing { return existing }
+        if let existing {
+            if existing.isArchived {
+                existing.isArchived = false
+                try context.save()
+            }
+            return existing
+        }
         let facet = Facet(name: trimmed)
         context.insert(facet)
         try context.save()
@@ -132,6 +138,16 @@ struct SwiftDataFacetRepository: FacetRepository {
         try context.save()
     }
 
+    func archive(_ facet: Facet) throws {
+        facet.isArchived = true
+        try context.save()
+    }
+
+    func unarchive(_ facet: Facet) throws {
+        facet.isArchived = false
+        try context.save()
+    }
+
     func delete(_ facet: Facet) throws {
         context.delete(facet)
         try context.save()
@@ -150,7 +166,13 @@ struct SwiftDataProjectGroupRepository: ProjectGroupRepository {
         let existing = try context.fetch(
             FetchDescriptor<ProjectGroup>(predicate: #Predicate { $0.name == trimmed })
         ).first
-        if let existing { return existing }
+        if let existing {
+            if existing.isArchived {
+                existing.isArchived = false
+                try context.save()
+            }
+            return existing
+        }
         let group = ProjectGroup(name: trimmed)
         context.insert(group)
         try context.save()
@@ -180,6 +202,16 @@ struct SwiftDataProjectGroupRepository: ProjectGroupRepository {
     func detach(_ group: ProjectGroup, from project: Project) throws {
         project.projectGroups.removeAll { $0.id == group.id }
         project.updatedAt = .now
+        try context.save()
+    }
+
+    func archive(_ group: ProjectGroup) throws {
+        group.isArchived = true
+        try context.save()
+    }
+
+    func unarchive(_ group: ProjectGroup) throws {
+        group.isArchived = false
         try context.save()
     }
 

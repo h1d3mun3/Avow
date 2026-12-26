@@ -11,6 +11,8 @@ final class ProjectGroup {
     @Attribute(.unique)
     var name: String
     var createdAt: Date
+    /// Archived groups are hidden from pickers and suggestions but keep their projects and time.
+    var isArchived: Bool = false
 
     @Relationship(inverse: \Project.projectGroups)
     var projects: [Project]

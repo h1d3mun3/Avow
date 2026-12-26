@@ -4,7 +4,8 @@ struct ExportSchema: Codable {
     /// Bumped to 2 when the schema gained facets and the previously dropped
     /// project/task/entry fields (sortOrder, isArchived, updatedAt, createdAt).
     /// Bumped to 3 when the schema gained project groups.
-    static let version = 3
+    /// Bumped to 4 when facets and project groups gained isArchived.
+    static let version = 4
 
     let version: Int
     let exportedAt: Date
@@ -16,12 +17,14 @@ struct ExportSchema: Codable {
         let id: UUID
         let name: String
         let createdAt: Date
+        let isArchived: Bool
     }
 
     struct ExportProjectGroup: Codable {
         let id: UUID
         let name: String
         let createdAt: Date
+        let isArchived: Bool
     }
 
     struct ExportProject: Codable {
@@ -52,5 +55,31 @@ struct ExportSchema: Codable {
         let startDate: Date
         let endDate: Date?
         let createdAt: Date
+    }
+}
+
+// Backups made before version 4 have no isArchived on facets and groups; read those as not archived.
+// Declared in extensions so the structs keep their memberwise initialisers.
+extension ExportSchema.ExportFacet {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try c.decode(UUID.self, forKey: .id),
+            name: try c.decode(String.self, forKey: .name),
+            createdAt: try c.decode(Date.self, forKey: .createdAt),
+            isArchived: try c.decodeIfPresent(Bool.self, forKey: .isArchived) ?? false
+        )
+    }
+}
+
+extension ExportSchema.ExportProjectGroup {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try c.decode(UUID.self, forKey: .id),
+            name: try c.decode(String.self, forKey: .name),
+            createdAt: try c.decode(Date.self, forKey: .createdAt),
+            isArchived: try c.decodeIfPresent(Bool.self, forKey: .isArchived) ?? false
+        )
     }
 }

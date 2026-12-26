@@ -96,6 +96,7 @@ struct ImportService {
             }
             facet.name = exported.name
             facet.createdAt = exported.createdAt
+            facet.isArchived = exported.isArchived
             facetsByID[facet.id] = facet
             facetsByName[facet.name] = facet
             resolvedFacets[exported.id] = facet
@@ -122,6 +123,7 @@ struct ImportService {
             }
             group.name = exported.name
             group.createdAt = exported.createdAt
+            group.isArchived = exported.isArchived
             groupsByID[group.id] = group
             groupsByName[group.name] = group
             resolvedGroups[exported.id] = group

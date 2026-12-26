@@ -51,8 +51,8 @@ struct NewTaskSheet: View {
             for: query,
             context: NewTaskPlan.Context(
                 projects: projects,
-                facets: allFacets,
-                groups: allGroups,
+                facets: allFacets.filter { !$0.isArchived },
+                groups: allGroups.filter { !$0.isArchived },
                 defaultProject: NewTaskTarget.defaultProject(lastTracked: fallback, in: projects)
             )
         )
