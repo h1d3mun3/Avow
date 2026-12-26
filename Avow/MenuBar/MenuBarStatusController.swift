@@ -16,6 +16,7 @@ final class MenuBarStatusController: NSObject, NSWindowDelegate {
     private let repositories: Repositories
     private let appState: AppState
     private let openDashboard: () -> Void
+    private let openSettings: () -> Void
 
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private var panel: NSPanel?
@@ -24,12 +25,14 @@ final class MenuBarStatusController: NSObject, NSWindowDelegate {
         modelContainer: ModelContainer,
         repositories: Repositories,
         appState: AppState,
-        openDashboard: @escaping () -> Void
+        openDashboard: @escaping () -> Void,
+        openSettings: @escaping () -> Void
     ) {
         self.modelContainer = modelContainer
         self.repositories = repositories
         self.appState = appState
         self.openDashboard = openDashboard
+        self.openSettings = openSettings
         super.init()
 
         configureButton()
@@ -96,6 +99,12 @@ final class MenuBarStatusController: NSObject, NSWindowDelegate {
 
     private func hide() {
         panel?.orderOut(nil)
+        // Drop the content (show() rebuilds it) so a hidden view doesn't keep models that Settings
+        // may delete. Deferred because hide() can be called from an action inside that content.
+        DispatchQueue.main.async { [weak self] in
+            guard let panel = self?.panel, !panel.isVisible else { return }
+            panel.contentView = nil
+        }
     }
 
     // MARK: - NSWindowDelegate
@@ -131,7 +140,7 @@ final class MenuBarStatusController: NSObject, NSWindowDelegate {
     }
 
     private func makeHostingView() -> NSHostingView<some View> {
-        let root = MenuBarView(openDashboard: openDashboard)
+        let root = MenuBarView(openDashboard: openDashboard, openSettings: openSettings)
             .environment(appState)
             .environment(repositories)
             .modelContainer(modelContainer)

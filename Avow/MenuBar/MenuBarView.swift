@@ -9,6 +9,9 @@ struct MenuBarView: View {
     /// SwiftUI Scene, so the openWindow environment action isn't available here.
     let openDashboard: () -> Void
 
+    /// Opens the Settings window. Passed in for the same reason as `openDashboard`.
+    let openSettings: () -> Void
+
     @Query(sort: \Task.name)
     private var allTasks: [Task]
 
@@ -86,6 +89,18 @@ struct MenuBarView: View {
             }
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
+
+            Button {
+                NSApp.activate()
+                openSettings()
+            } label: {
+                Image(systemName: "gearshape")
+                    .font(.caption)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .help("Settings")
+            .accessibilityLabel("Settings")
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
