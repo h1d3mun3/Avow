@@ -24,7 +24,7 @@ struct SidebarView: View {
     @State private var renamingProject: Project?
     @State private var renameText: String = ""
     @FocusState private var renameFieldFocused: Bool
-    @State private var showArchived = false
+    @State private var showArchivedProjects = false
     @State private var showArchivedFacets = false
     @State private var showArchivedProjectGroups = false
     @State private var showProjects = true
@@ -54,11 +54,8 @@ struct SidebarView: View {
             }
 
             projectsSection
-            archivedSection
             projectGroupsSection
-            archivedProjectGroupsSection
             facetsSection
-            archivedFacetsSection
         }
         .listStyle(.sidebar)
         // Return on the selected project, facet or group renames it inline. While a name field is
@@ -206,63 +203,60 @@ struct SidebarView: View {
                 }
             }
             .onMove(perform: moveProjects)
+            archivedProjectsDisclosure
         }
     }
 
     @ViewBuilder
-    private var archivedSection: some View {
+    private var archivedProjectsDisclosure: some View {
         if !viewModel.archivedProjects.isEmpty {
-            Section {
-                DisclosureGroup(isExpanded: $showArchived) {
-                    ForEach(viewModel.archivedProjects) { project in
-                        NavigationLink(value: DashboardView.SidebarItem.project(project)) {
-                            HStack(spacing: 8) {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(project.name)
-                                        .foregroundStyle(.secondary)
-                                    if let groups = groupNames(for: project) {
-                                        Text(groups)
-                                            .font(.caption2)
-                                            .foregroundStyle(.tertiary)
-                                            .lineLimit(1)
-                                    }
+            DisclosureGroup(isExpanded: $showArchivedProjects) {
+                ForEach(viewModel.archivedProjects) { project in
+                    NavigationLink(value: DashboardView.SidebarItem.project(project)) {
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(project.name)
+                                    .foregroundStyle(.secondary)
+                                if let groups = groupNames(for: project) {
+                                    Text(groups)
+                                        .font(.caption2)
+                                        .foregroundStyle(.tertiary)
+                                        .lineLimit(1)
                                 }
-                                Spacer()
-                                let total = roundingSettings.display(project.totalDuration)
-                                Text(total.shortFormatted)
-                                    .font(.caption)
-                                    .foregroundStyle(.tertiary)
-                                    .monospacedDigit()
                             }
-                        }
-                        .contextMenu {
-                            Button("Unarchive") {
-                                do { try repositories.project.unarchive(project) } catch { errorMessage = error.localizedDescription }
-                            }
-                            Button("Groups…") {
-                                projectForGroupPicker = project
-                            }
-                            Divider()
-                            Button("Delete…", role: .destructive) {
-                                projectToDelete = project
-                            }
-                        }
-                        .popover(isPresented: groupPickerBinding(for: project)) {
-                            ProjectGroupPicker(project: project)
+                            Spacer()
+                            let total = roundingSettings.display(project.totalDuration)
+                            Text(total.shortFormatted)
+                                .font(.caption)
+                                .foregroundStyle(.tertiary)
+                                .monospacedDigit()
                         }
                     }
-                } label: {
-                    Text("Archived Projects")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    .contextMenu {
+                        Button("Unarchive") {
+                            do { try repositories.project.unarchive(project) } catch { errorMessage = error.localizedDescription }
+                        }
+                        Button("Groups…") {
+                            projectForGroupPicker = project
+                        }
+                        Divider()
+                        Button("Delete…", role: .destructive) {
+                            projectToDelete = project
+                        }
+                    }
+                    .popover(isPresented: groupPickerBinding(for: project)) {
+                        ProjectGroupPicker(project: project)
+                    }
                 }
+            } label: {
+                archivedLabel(count: viewModel.archivedProjects.count)
             }
         }
     }
 
     @ViewBuilder
     private var facetsSection: some View {
-        if !activeFacets.isEmpty {
+        if !facets.isEmpty {
             Section("Facets", isExpanded: $showFacets) {
                 ForEach(activeFacets) { facet in
                     NavigationLink(value: DashboardView.SidebarItem.facet(facet)) {
@@ -297,13 +291,14 @@ struct SidebarView: View {
                         }
                     }
                 }
+                archivedFacetsDisclosure
             }
         }
     }
 
     @ViewBuilder
     private var projectGroupsSection: some View {
-        if !activeProjectGroups.isEmpty {
+        if !projectGroups.isEmpty {
             Section("Project Groups", isExpanded: $showProjectGroups) {
                 ForEach(activeProjectGroups) { group in
                     NavigationLink(value: DashboardView.SidebarItem.projectGroup(group)) {
@@ -338,80 +333,80 @@ struct SidebarView: View {
                         }
                     }
                 }
+                archivedProjectGroupsDisclosure
             }
         }
     }
 
     @ViewBuilder
-    private var archivedFacetsSection: some View {
+    private var archivedFacetsDisclosure: some View {
         if !archivedFacets.isEmpty {
-            Section {
-                DisclosureGroup(isExpanded: $showArchivedFacets) {
-                    ForEach(archivedFacets) { facet in
-                        NavigationLink(value: DashboardView.SidebarItem.facet(facet)) {
-                            HStack(spacing: 8) {
-                                Text(facet.name)
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                Text(roundingSettings.display(facet.totalDuration).shortFormatted)
-                                    .font(.caption)
-                                    .foregroundStyle(.tertiary)
-                                    .monospacedDigit()
-                            }
-                        }
-                        .contextMenu {
-                            Button("Unarchive") {
-                                do { try repositories.facet.unarchive(facet) } catch { errorMessage = error.localizedDescription }
-                            }
-                            Divider()
-                            Button("Delete…", role: .destructive) {
-                                facetToDelete = facet
-                            }
+            DisclosureGroup(isExpanded: $showArchivedFacets) {
+                ForEach(archivedFacets) { facet in
+                    NavigationLink(value: DashboardView.SidebarItem.facet(facet)) {
+                        HStack(spacing: 8) {
+                            Text(facet.name)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Text(roundingSettings.display(facet.totalDuration).shortFormatted)
+                                .font(.caption)
+                                .foregroundStyle(.tertiary)
+                                .monospacedDigit()
                         }
                     }
-                } label: {
-                    Text("Archived Facets")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    .contextMenu {
+                        Button("Unarchive") {
+                            do { try repositories.facet.unarchive(facet) } catch { errorMessage = error.localizedDescription }
+                        }
+                        Divider()
+                        Button("Delete…", role: .destructive) {
+                            facetToDelete = facet
+                        }
+                    }
                 }
+            } label: {
+                archivedLabel(count: archivedFacets.count)
             }
         }
     }
 
     @ViewBuilder
-    private var archivedProjectGroupsSection: some View {
+    private var archivedProjectGroupsDisclosure: some View {
         if !archivedProjectGroups.isEmpty {
-            Section {
-                DisclosureGroup(isExpanded: $showArchivedProjectGroups) {
-                    ForEach(archivedProjectGroups) { group in
-                        NavigationLink(value: DashboardView.SidebarItem.projectGroup(group)) {
-                            HStack(spacing: 8) {
-                                Text(group.name)
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                Text(roundingSettings.display(group.totalDuration).shortFormatted)
-                                    .font(.caption)
-                                    .foregroundStyle(.tertiary)
-                                    .monospacedDigit()
-                            }
-                        }
-                        .contextMenu {
-                            Button("Unarchive") {
-                                do { try repositories.projectGroup.unarchive(group) } catch { errorMessage = error.localizedDescription }
-                            }
-                            Divider()
-                            Button("Delete…", role: .destructive) {
-                                projectGroupToDelete = group
-                            }
+            DisclosureGroup(isExpanded: $showArchivedProjectGroups) {
+                ForEach(archivedProjectGroups) { group in
+                    NavigationLink(value: DashboardView.SidebarItem.projectGroup(group)) {
+                        HStack(spacing: 8) {
+                            Text(group.name)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Text(roundingSettings.display(group.totalDuration).shortFormatted)
+                                .font(.caption)
+                                .foregroundStyle(.tertiary)
+                                .monospacedDigit()
                         }
                     }
-                } label: {
-                    Text("Archived Groups")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    .contextMenu {
+                        Button("Unarchive") {
+                            do { try repositories.projectGroup.unarchive(group) } catch { errorMessage = error.localizedDescription }
+                        }
+                        Divider()
+                        Button("Delete…", role: .destructive) {
+                            projectGroupToDelete = group
+                        }
+                    }
                 }
+            } label: {
+                archivedLabel(count: archivedProjectGroups.count)
             }
         }
+    }
+
+    /// Label of the "Archived" row nested at the end of each section.
+    private func archivedLabel(count: Int) -> some View {
+        Text("Archived (\(count))")
+            .font(.caption)
+            .foregroundStyle(.secondary)
     }
 
     private var activeFacets: [Facet] { facets.filter { !$0.isArchived } }
