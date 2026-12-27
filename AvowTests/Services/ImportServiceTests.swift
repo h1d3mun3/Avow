@@ -274,6 +274,9 @@ struct ImportServiceTests {
         #"{"version": 4, "exportedAt": "2023-11-14T22:13:20Z", "facets": [], "projectGroups": [], "projects": [{"id": "broken"}]}"#,
         // No groups, which every file since version 3 has.
         #"{"version": 4, "exportedAt": "2023-11-14T22:13:20Z", "facets": [], "projects": []}"#,
+        // isArchived missing from a facet, then from a group.
+        #"{"version": 4, "exportedAt": "2023-11-14T22:13:20Z", "facets": [{"id": "11111111-1111-1111-1111-111111111111", "name": "Coding", "createdAt": "2023-11-14T22:13:20Z"}], "projectGroups": [], "projects": []}"#,
+        #"{"version": 4, "exportedAt": "2023-11-14T22:13:20Z", "facets": [], "projectGroups": [{"id": "22222222-2222-2222-2222-222222222222", "name": "Client A", "createdAt": "2023-11-14T22:13:20Z"}], "projects": []}"#,
         #"{"version": 0}"#,
     ])
     func importJSON_damagedFile_throwsInvalidFile(json: String) throws {

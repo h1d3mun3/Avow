@@ -16,10 +16,17 @@ struct ExportSchema: Codable {
     let projectGroups: [ExportProjectGroup]?
     let projects: [ExportProject]
 
-    /// False if the file lacks group data its version should have. Such a file is damaged; reading
-    /// it as "no groups" would lose them in a Replace.
+    /// False if the file lacks group data or archived states its version should have. Such a file is
+    /// damaged; reading it as "no groups" or "not archived" would lose them in a Replace.
     var hasFieldsOfItsVersion: Bool {
-        version < 3 || (projectGroups != nil && projects.allSatisfy { $0.projectGroupIDs != nil })
+        if version >= 3, projectGroups == nil || projects.contains(where: { $0.projectGroupIDs == nil }) {
+            return false
+        }
+        if version >= 4, facets.contains(where: { $0.isArchived == nil })
+            || (projectGroups ?? []).contains(where: { $0.isArchived == nil }) {
+            return false
+        }
+        return true
     }
 
     struct ExportFacet: Codable {
