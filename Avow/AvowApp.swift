@@ -70,6 +70,7 @@ struct AvowApp: App {
         let repos = Repositories(context: container.mainContext)
         repositories = repos
         let state = AppState(timeEntries: repos.timeEntry)
+        state.releaseActiveEntryWhenDeleted(from: container.mainContext)
         // Restored synchronously here (rather than a View's .onAppear/.task) since the menu bar
         // status item is now plain AppKit and has no SwiftUI lifecycle hook of its own to hang this on.
         state.restoreActiveEntry()

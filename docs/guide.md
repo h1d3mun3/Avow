@@ -124,8 +124,9 @@ Typing the name of something archived in quick entry has different results:
 ### Delete
 
 Deleting a project deletes its tasks and their records, and deleting a task deletes its records.
-Avow asks first, but you can't undo it; archive or complete instead to keep the time. Deleting a facet
-or group only removes the label, and no records are lost.
+Avow asks first, but you can't undo it; archive or complete instead to keep the time. If you are
+tracking the task, or a task in the project, the clock stops. Deleting a facet or group only removes
+the label, and no records are lost.
 
 ## Fix your records
 
@@ -135,6 +136,7 @@ Select a task in its project to see its records, or select a day in the Calendar
 - **Add** time you forgot to track with the **+** next to the task's name. This is available from the
   task, not from the Calendar. Avow doesn't check whether the record overlaps another one.
 - **Delete** a record with the trash button. It is deleted at once, with no confirmation and no undo.
+  Deleting the running record stops the clock.
 
 A record can't be moved to a different task. Add it to the right task, then delete the original.
 
