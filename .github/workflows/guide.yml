@@ -1,0 +1,40 @@
+name: User guide
+
+# Separate from ci.yml so that editing a pull request description doesn't rerun the Xcode build.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  pull-requests: read
+
+concurrency:
+  group: guide-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  guide:
+    name: User guide considered
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require a guide change or a reason
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename')
+
+          if ! grep -qE '^Avow/.*\.swift$' <<<"$files"; then
+            echo "No app code changed."
+          elif grep -qx 'docs/guide.md' <<<"$files"; then
+            echo "docs/guide.md is updated."
+          elif grep -E '^Guide: no change needed \([[:alnum:]]' <<<"$PR_BODY"; then
+            echo "Opted out in the pull request description."
+          else
+            echo "::error::App code changed but docs/guide.md did not. Update the guide, or add this line to the pull request description: Guide: no change needed (reason)"
+            exit 1
+          fi

@@ -26,7 +26,12 @@ CI builds and tests every pull request and every push to `main`.
 ## Making a change
 
 A pull request that changes behaviour users can see updates the [user guide](guide.md) in the same
-pull request.
+pull request. CI fails when code under `Avow/` changes but the guide doesn't. If users see no
+difference, say why on a line of its own in the pull request description:
+
+```
+Guide: no change needed (reason)
+```
 
 Design decisions, and what would make them worth revisiting, are recorded in
 [`decisions/`](decisions/).
@@ -43,20 +48,27 @@ Run both from the repository root.
 
 ## Release
 
-1. Open a pull request that changes `MARKETING_VERSION` in `Avow.xcodeproj` to the new version. It
+1. Compare what was merged since the last release with the [user guide](guide.md). If anything users
+   can see is missing or wrong, fix the guide first:
+
+   ```sh
+   git log --first-parent --merges --format='%s: %b' v<previous>..main
+   ```
+
+2. Open a pull request that changes `MARKETING_VERSION` in `Avow.xcodeproj` to the new version. It
    appears four times: Debug and Release, for the app and the tests. Merge it.
-2. On the updated `main`, choose **Product > Archive** in Xcode. In the Organizer, choose
+3. On the updated `main`, choose **Product > Archive** in Xcode. In the Organizer, choose
    **Distribute App > Direct Distribution**, which signs and notarizes the app.
-3. Export `Avow.app` to the repository root. `.gitignore` covers `*.dmg` and `*.xcarchive` but not
+4. Export `Avow.app` to the repository root. `.gitignore` covers `*.dmg` and `*.xcarchive` but not
    `.app`, so don't commit it; delete it once the DMG is made.
-4. Make `Avow-<version>.dmg`. The version comes from the app itself, so the file name also confirms
+5. Make `Avow-<version>.dmg`. The version comes from the app itself, so the file name also confirms
    that you exported the right build.
 
    ```sh
    ./scripts/package-dmg.sh
    ```
 
-5. Publish a GitHub release tagged `v<version>` from `main`, with generated notes and the DMG
+6. Publish a GitHub release tagged `v<version>` from `main`, with generated notes and the DMG
    attached:
 
    ```sh
