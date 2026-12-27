@@ -42,6 +42,7 @@ struct AvowApp: App {
     @State private var appState: AppState
     @State private var hotkeySettings = HotkeySettings()
     @State private var roundingSettings = TimeRoundingSettings()
+    @State private var navigation = DashboardNavigation()
 
     init() {
         let schema = Schema([
@@ -89,6 +90,7 @@ struct AvowApp: App {
                 .environment(repositories)
                 .environment(hotkeySettings)
                 .environment(roundingSettings)
+                .environment(navigation)
                 .modelContainer(modelContainer)
                 .background(
                     AppLaunchSetup(
@@ -103,6 +105,18 @@ struct AvowApp: App {
         .defaultSize(width: 900, height: 600)
         .defaultPosition(.center)
         .commands { AppCommands() }
+
+        // Provides the standard App-menu "Settings…" item (⌘,), which also works while the
+        // Dashboard window is closed.
+        Settings {
+            SettingsView()
+                .environment(appState)
+                .environment(repositories)
+                .environment(hotkeySettings)
+                .environment(roundingSettings)
+                .environment(navigation)
+                .modelContainer(modelContainer)
+        }
     }
 }
 

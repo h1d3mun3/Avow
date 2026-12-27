@@ -64,6 +64,12 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
 
     func hide() {
         panel?.orderOut(nil)
+        // Drop the content (show() rebuilds it) so a hidden view doesn't keep models that Settings
+        // may delete. Deferred because hide() can be called from an action inside that content.
+        DispatchQueue.main.async { [weak self] in
+            guard let panel = self?.panel, !panel.isVisible else { return }
+            panel.contentView = nil
+        }
     }
 
     // MARK: - NSWindowDelegate

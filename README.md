@@ -46,7 +46,7 @@ later see how many hours went into which kind of work.
 - **Dashboard.** Create projects and their tasks, reorder projects by dragging them in the sidebar,
   move a task to another project by dragging its row onto that project, and archive finished ones
   to keep the sidebar tidy without losing their time.
-- **Settings.** Round displayed durations to minutes, export and import JSON backups, export CSV
+- **Settings (⌘,).** Round displayed durations to minutes, export and import JSON backups, export CSV
   reports, and reset all data.
 
 ## Building

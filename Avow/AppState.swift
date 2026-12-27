@@ -86,6 +86,18 @@ final class AppState {
         clockToken = nil
     }
 
+    // MARK: - Bulk data changes
+
+    /// Drops the reference to the running entry without stopping it. Call before deleting all data,
+    /// so nothing reads a deleted entry, then `restoreActiveEntry()` to pick up whatever is running
+    /// afterwards (the same entry, if the deletion was rolled back).
+    func releaseActiveEntry() {
+        guard activeEntry != nil else { return }
+        activeEntry = nil
+        stopDisplayTimer()
+        onActiveEntryChange?()
+    }
+
     // MARK: - Restore state on launch
 
     /// Called once at launch to check if there's an unfinished entry

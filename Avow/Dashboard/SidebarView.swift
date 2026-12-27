@@ -73,16 +73,6 @@ struct SidebarView: View {
         .onChange(of: projects, initial: true) { _, new in
             viewModel.update(projects: new)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            List(selection: $selection) {
-                NavigationLink(value: DashboardView.SidebarItem.settings) {
-                    Label("Settings", systemImage: "gear")
-                }
-            }
-            .listStyle(.sidebar)
-            .scrollDisabled(true)
-            .frame(height: 44)
-        }
         .frame(minWidth: 200)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
