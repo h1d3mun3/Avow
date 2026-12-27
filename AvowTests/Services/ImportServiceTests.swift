@@ -248,22 +248,126 @@ struct ImportServiceTests {
         #expect(try dest.fetch(FetchDescriptor<ProjectGroup>()).count == 1)
     }
 
-    @Test func importJSON_unsupportedFutureVersion_throwsFriendlyError() throws {
-        let json = "{\"version\": 99, \"exportedAt\": \"2023-11-14T22:13:20Z\", \"facets\": [], \"projects\": []}"
+    // MARK: - Files that can't be imported
+
+    private func importErrorMessage(_ json: String) throws -> String {
         let dest = try makeInMemoryContext()
-        #expect(throws: ImportService.ImportError.self) {
+        let error = #expect(throws: ImportService.ImportError.self) {
             try ImportService(context: dest).importJSON(Data(json.utf8), mode: .merge)
         }
+        return try #require(error).localizedDescription
+    }
+
+    @Test func importJSON_unsupportedFutureVersion_throwsFriendlyError() throws {
+        let json = "{\"version\": 99, \"exportedAt\": \"2023-11-14T22:13:20Z\", \"facets\": [], \"projects\": []}"
+        let message = try importErrorMessage(json)
+        #expect(message.contains("newer version"))
     }
 
     @Test func importJSON_garbageFile_throwsInvalidFile() throws {
-        let dest = try makeInMemoryContext()
-        #expect(throws: ImportService.ImportError.self) {
-            try ImportService(context: dest).importJSON(Data("not json".utf8), mode: .merge)
-        }
+        let message = try importErrorMessage("not json")
+        #expect(message.contains("couldn't be read"))
     }
 
- 
+    @Test(arguments: [
+        // A project without its fields.
+        #"{"version": 4, "exportedAt": "2023-11-14T22:13:20Z", "facets": [], "projectGroups": [], "projects": [{"id": "broken"}]}"#,
+        // No groups, which every file since version 3 has.
+        #"{"version": 4, "exportedAt": "2023-11-14T22:13:20Z", "facets": [], "projects": []}"#,
+        // isArchived missing from a facet, then from a group.
+        #"{"version": 4, "exportedAt": "2023-11-14T22:13:20Z", "facets": [{"id": "11111111-1111-1111-1111-111111111111", "name": "Coding", "createdAt": "2023-11-14T22:13:20Z"}], "projectGroups": [], "projects": []}"#,
+        #"{"version": 4, "exportedAt": "2023-11-14T22:13:20Z", "facets": [], "projectGroups": [{"id": "22222222-2222-2222-2222-222222222222", "name": "Client A", "createdAt": "2023-11-14T22:13:20Z"}], "projects": []}"#,
+        #"{"version": 0}"#,
+    ])
+    func importJSON_damagedFile_throwsInvalidFile(json: String) throws {
+        let message = try importErrorMessage(json)
+        #expect(message.contains("couldn't be read"))
+    }
+
+    @Test func importJSON_newerVersionWithUnknownShape_throwsUnsupportedVersion() throws {
+        let message = try importErrorMessage(#"{"version": 99, "projects": "different shape"}"#)
+        #expect(message.contains("newer version"))
+    }
+
+    @Test func importJSON_version1File_throwsObsoleteVersion() throws {
+        // As written by Avow 0.1.1.
+        let json = """
+        {"version": 1, "exportedAt": "2023-11-14T22:13:20Z",
+         "projects": [{"id": "33333333-3333-3333-3333-333333333333", "name": "Work", "createdAt": "2023-11-14T22:13:20Z",
+           "tasks": [{"id": "44444444-4444-4444-4444-444444444444", "name": "Build", "status": "active", "createdAt": "2023-11-14T22:13:20Z",
+             "timeEntries": [{"id": "55555555-5555-5555-5555-555555555555", "startDate": "2023-11-14T22:13:20Z", "endDate": "2023-11-14T23:13:20Z"}]}]}]}
+        """
+        let message = try importErrorMessage(json)
+        #expect(message.contains("Avow 0.1"))
+        #expect(!message.contains("newer"))
+    }
+
+    // MARK: - Older versions
+
+    /// As written by Avow 0.5.0.
+    private static let version2JSON = """
+    {"version": 2, "exportedAt": "2023-11-14T22:13:20Z",
+     "facets": [{"id": "11111111-1111-1111-1111-111111111111", "name": "Coding", "createdAt": "2023-11-14T22:13:20Z"}],
+     "projects": [{"id": "33333333-3333-3333-3333-333333333333", "name": "Work", "sortOrder": 2, "isArchived": false,
+       "createdAt": "2023-11-14T22:13:20Z", "updatedAt": "2023-11-14T22:13:20Z",
+       "tasks": [{"id": "44444444-4444-4444-4444-444444444444", "name": "Build", "status": "active",
+         "createdAt": "2023-11-14T22:13:20Z", "updatedAt": "2023-11-14T22:13:20Z",
+         "facetIDs": ["11111111-1111-1111-1111-111111111111"],
+         "timeEntries": [{"id": "55555555-5555-5555-5555-555555555555", "createdAt": "2023-11-14T22:13:20Z",
+           "startDate": "2023-11-14T22:13:20Z", "endDate": "2023-11-14T23:13:20Z"}]}]}]}
+    """
+
+    @Test func importJSON_version2File_imports() throws {
+        let dest = try makeInMemoryContext()
+
+        try ImportService(context: dest).importJSON(Data(Self.version2JSON.utf8), mode: .replace)
+
+        let project = try #require(try dest.fetch(FetchDescriptor<Project>()).first)
+        #expect(project.name == "Work")
+        #expect(project.sortOrder == 2)
+        #expect(project.projectGroups.isEmpty)
+        let task = try #require(project.tasks.first)
+        #expect(task.facets.map(\.name) == ["Coding"])
+        #expect(task.timeEntries.first?.duration == 3600)
+    }
+
+    @Test func importJSON_mergingVersion2File_keepsProjectGroups() throws {
+        let dest = try makeInMemoryContext()
+        let project = Project(name: "Work")
+        project.id = try #require(UUID(uuidString: "33333333-3333-3333-3333-333333333333"))
+        dest.insert(project)
+        let group = ProjectGroup(name: "Client A")
+        dest.insert(group)
+        project.projectGroups.append(group)
+        try dest.save()
+
+        try ImportService(context: dest).importJSON(Data(Self.version2JSON.utf8), mode: .merge)
+
+        #expect(project.projectGroups.map(\.name) == ["Client A"])
+    }
+
+    @Test func importJSON_mergingVersion3File_keepsArchivedFacetAndGroup() throws {
+        let dest = try makeInMemoryContext()
+        let facet = Facet(name: "Old")
+        facet.isArchived = true
+        dest.insert(facet)
+        let group = ProjectGroup(name: "OldGroup")
+        group.isArchived = true
+        dest.insert(group)
+        try dest.save()
+        let json = """
+        {"version": 3, "exportedAt": "2023-11-14T22:13:20Z",
+         "facets": [{"id": "\(facet.id)", "name": "Old", "createdAt": "2023-11-14T22:13:20Z"}],
+         "projectGroups": [{"id": "\(group.id)", "name": "OldGroup", "createdAt": "2023-11-14T22:13:20Z"}],
+         "projects": []}
+        """
+
+        try ImportService(context: dest).importJSON(Data(json.utf8), mode: .merge)
+
+        #expect(facet.isArchived)
+        #expect(group.isArchived)
+    }
+
     @Test func importJSON_roundTripsArchivedFacetAndGroup() throws {
         let source = try makeInMemoryContext()
         let facet = Facet(name: "Coding")
@@ -295,5 +399,105 @@ struct ImportServiceTests {
 
         #expect(try dest.fetch(FetchDescriptor<Facet>()).first?.isArchived == false)
         #expect(try dest.fetch(FetchDescriptor<ProjectGroup>()).first?.isArchived == false)
+    }
+
+    // MARK: - Entries running at the export
+
+    // Whole-second dates: .iso8601 drops sub-second precision.
+    private static let start = Date(timeIntervalSince1970: 1_700_000_000)
+    private static let exportedAt = start.addingTimeInterval(600)
+
+    /// Inserts a Project -> Task -> TimeEntry chain, running if `end` is nil.
+    private func insertEntry(in context: ModelContext, start: Date, end: Date? = nil) throws -> TimeEntry {
+        let project = Project(name: "P")
+        context.insert(project)
+        let task = Task(name: "T", project: project)
+        context.insert(task)
+        let entry = TimeEntry(startDate: start, task: task)
+        entry.endDate = end
+        context.insert(entry)
+        try context.save()
+        return entry
+    }
+
+    private func backup(of context: ModelContext, exportedAt: Date = exportedAt) throws -> Data {
+        try ExportService().buildJSONData(from: context.fetch(FetchDescriptor<Project>()), exportedAt: exportedAt)
+    }
+
+    @Test(arguments: [ImportService.Mode.merge, .replace])
+    func importJSON_runningEntry_endsAtExport(mode: ImportService.Mode) throws {
+        let source = try makeInMemoryContext()
+        _ = try insertEntry(in: source, start: Self.start)
+        let data = try backup(of: source)
+
+        let dest = try makeInMemoryContext()
+        try ImportService(context: dest).importJSON(data, mode: mode)
+
+        let imported = try #require(try dest.fetch(FetchDescriptor<TimeEntry>()).first)
+        #expect(imported.startDate == Self.start)
+        #expect(imported.endDate == Self.exportedAt)
+    }
+
+    @Test func importJSON_runningEntryStartingAfterExport_endsAtItsStart() throws {
+        let source = try makeInMemoryContext()
+        _ = try insertEntry(in: source, start: Self.start)
+        let data = try backup(of: source, exportedAt: Self.start.addingTimeInterval(-60))
+
+        let dest = try makeInMemoryContext()
+        try ImportService(context: dest).importJSON(data, mode: .merge)
+
+        #expect(try dest.fetch(FetchDescriptor<TimeEntry>()).first?.endDate == Self.start)
+    }
+
+    @Test func importJSON_replacingWithOwnBackup_endsRunningEntry() throws {
+        let context = try makeInMemoryContext()
+        _ = try insertEntry(in: context, start: Self.start)
+        let data = try backup(of: context)
+
+        try ImportService(context: context).importJSON(data, mode: .replace)
+
+        #expect(try context.fetch(FetchDescriptor<TimeEntry>()).map(\.endDate) == [Self.exportedAt])
+    }
+
+    @Test func importJSON_mergeKeepsTimesOfEntryStoppedSinceExport() throws {
+        let context = try makeInMemoryContext()
+        let entry = try insertEntry(in: context, start: Self.start)
+        let data = try backup(of: context)
+        // Stopped, then moved to end before the start that is in the file.
+        let newStart = Self.start.addingTimeInterval(-7200)
+        let newEnd = Self.start.addingTimeInterval(-3600)
+        entry.startDate = newStart
+        entry.endDate = newEnd
+        try context.save()
+
+        try ImportService(context: context).importJSON(data, mode: .merge)
+
+        #expect(entry.startDate == newStart)
+        #expect(entry.endDate == newEnd)
+    }
+
+    @Test func importJSON_mergeKeepsEntryRunningIfItStillIs() throws {
+        let context = try makeInMemoryContext()
+        let entry = try insertEntry(in: context, start: Self.start)
+        let data = try backup(of: context)
+
+        try ImportService(context: context).importJSON(data, mode: .merge)
+
+        #expect(entry.startDate == Self.start)
+        #expect(entry.endDate == nil)
+    }
+
+    @Test func importJSON_mergeLeavesOnlyTheLocalEntryRunning() throws {
+        let source = try makeInMemoryContext()
+        _ = try insertEntry(in: source, start: Self.start)
+        let data = try backup(of: source)
+
+        let dest = try makeInMemoryContext()
+        let local = try insertEntry(in: dest, start: Self.start.addingTimeInterval(5000))
+        try ImportService(context: dest).importJSON(data, mode: .merge)
+
+        let entries = try dest.fetch(FetchDescriptor<TimeEntry>())
+        #expect(entries.count == 2)
+        #expect(entries.filter { $0.endDate == nil }.map(\.id) == [local.id])
     }
 }

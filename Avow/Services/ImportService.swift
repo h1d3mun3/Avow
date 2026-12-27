@@ -3,7 +3,8 @@ import SwiftData
 
 /// Restores a JSON backup produced by `ExportService` — a faithful round trip of every
 /// Project/Task/TimeEntry/Facet. (CSV is export-only, for spreadsheet analysis, so there is
-/// no CSV importer.)
+/// no CSV importer.) The one exception is an entry that was running at the export: an import never
+/// starts a timer, so it comes back ended.
 ///
 /// Each import runs inside a single `ModelContext` transaction, so a failure — including a
 /// Replace that wipes existing data first — rolls back entirely rather than leaving a
@@ -11,20 +12,26 @@ import SwiftData
 struct ImportService {
 
     enum Mode {
-        /// Keep existing data; update rows whose id matches, insert the rest.
+        /// Keep existing data; update rows whose id matches, insert the rest. What the file doesn't
+        /// say (see the optional fields of `ExportSchema`) stays as it is.
         case merge
         /// Delete everything first, then insert the file's contents (atomic with the insert).
         case replace
     }
 
     enum ImportError: LocalizedError {
+        /// Written by a newer Avow.
         case unsupportedVersion(Int)
+        /// Written by an Avow older than `ExportSchema.oldestReadableVersion`.
+        case obsoleteVersion(Int)
         case invalidFile
 
         var errorDescription: String? {
             switch self {
             case .unsupportedVersion(let version):
                 return "This file was made by a newer version of Avow (export version \(version)) and can't be imported."
+            case .obsoleteVersion(let version):
+                return "This file was made by Avow 0.1 (export version \(version)), whose format can't be imported."
             case .invalidFile:
                 return "The file couldn't be read. Make sure it's a valid Avow JSON export."
             }
@@ -45,19 +52,16 @@ struct ImportService {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
 
-        let schema: ExportSchema
-        do {
-            schema = try decoder.decode(ExportSchema.self, from: data)
-        } catch {
-            // A versioned-but-older/foreign envelope gets a clear version error; anything else
-            // is simply not a recognisable export file.
-            if let probe = try? decoder.decode(VersionProbe.self, from: data) {
-                throw ImportError.unsupportedVersion(probe.version)
-            }
+        // Judge the version before the contents, so that only a file from a newer Avow is reported
+        // as one, and a damaged file is reported as damaged.
+        guard let version = (try? decoder.decode(VersionProbe.self, from: data))?.version else {
             throw ImportError.invalidFile
         }
-        guard schema.version <= ExportSchema.version else {
-            throw ImportError.unsupportedVersion(schema.version)
+        guard version <= ExportSchema.version else { throw ImportError.unsupportedVersion(version) }
+        guard version >= 1 else { throw ImportError.invalidFile }
+        guard version >= ExportSchema.oldestReadableVersion else { throw ImportError.obsoleteVersion(version) }
+        guard let schema = try? decoder.decode(ExportSchema.self, from: data), schema.hasFieldsOfItsVersion else {
+            throw ImportError.invalidFile
         }
 
         try context.transaction {
@@ -96,7 +100,7 @@ struct ImportService {
             }
             facet.name = exported.name
             facet.createdAt = exported.createdAt
-            facet.isArchived = exported.isArchived
+            if let isArchived = exported.isArchived { facet.isArchived = isArchived }
             facetsByID[facet.id] = facet
             facetsByName[facet.name] = facet
             resolvedFacets[exported.id] = facet
@@ -107,7 +111,7 @@ struct ImportService {
         var groupsByName = Dictionary(groupsByID.values.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
 
         var resolvedGroups: [UUID: ProjectGroup] = [:]
-        for exported in schema.projectGroups {
+        for exported in schema.projectGroups ?? [] {
             let group: ProjectGroup
             if let existing = groupsByID[exported.id] {
                 group = existing
@@ -123,7 +127,7 @@ struct ImportService {
             }
             group.name = exported.name
             group.createdAt = exported.createdAt
-            group.isArchived = exported.isArchived
+            if let isArchived = exported.isArchived { group.isArchived = isArchived }
             groupsByID[group.id] = group
             groupsByName[group.name] = group
             resolvedGroups[exported.id] = group
@@ -149,7 +153,10 @@ struct ImportService {
             project.createdAt = exportedProject.createdAt
             project.updatedAt = exportedProject.updatedAt
             // Fall back to a store group by id if the file references one it didn't list.
-            project.projectGroups = exportedProject.projectGroupIDs.compactMap { resolvedGroups[$0] ?? groupsByID[$0] }
+            // A version 2 file knows nothing about groups, so it leaves them alone.
+            if let groupIDs = exportedProject.projectGroupIDs {
+                project.projectGroups = groupIDs.compactMap { resolvedGroups[$0] ?? groupsByID[$0] }
+            }
 
             for exportedTask in exportedProject.tasks {
                 let task: Task
@@ -171,16 +178,27 @@ struct ImportService {
 
                 for exportedEntry in exportedTask.timeEntries {
                     let entry: TimeEntry
+                    let isNew: Bool
                     if let existing = entriesByID[exportedEntry.id] {
                         entry = existing
+                        isNew = false
                     } else {
                         entry = TimeEntry(startDate: exportedEntry.startDate, task: task)
                         entry.id = exportedEntry.id
                         context.insert(entry)
                         entriesByID[entry.id] = entry
+                        isNew = true
                     }
-                    entry.startDate = exportedEntry.startDate
-                    entry.endDate = exportedEntry.endDate
+                    if let endDate = exportedEntry.endDate {
+                        entry.startDate = exportedEntry.startDate
+                        entry.endDate = endDate
+                    } else if isNew {
+                        // An import never starts a timer: an entry that was running when the file
+                        // was written ends at the export, the last moment it is known to have run.
+                        entry.endDate = max(schema.exportedAt, exportedEntry.startDate)
+                    }
+                    // Otherwise the store knows better than the file: the entry has been stopped
+                    // (and maybe edited) since the export, or is still running. Keep its times.
                     entry.createdAt = exportedEntry.createdAt
                     entry.task = task
                 }

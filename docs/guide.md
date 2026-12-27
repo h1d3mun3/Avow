@@ -169,8 +169,7 @@ Everything here is in **Settings**.
 ### Back up to JSON
 
 **Export JSON** saves every project, task, record, facet and group, including completed and archived
-ones. It doesn't include your settings. Stop tracking before you export: a running record is saved
-without an end, and importing it leaves it running from its original start time.
+ones. It doesn't include your settings. You can export while tracking; the record keeps running.
 
 ### Restore from JSON
 
@@ -183,12 +182,20 @@ without an end, and importing it leaves it running from its original start time.
 - **Replace** deletes everything first, then loads the file. Export a backup of your current data
   before you do this.
 
+**An import never starts the clock.** A record that was running when you exported is imported as ended
+at the time of the export. There is one exception: if you merge and Avow still has that record, its
+start and end stay as they are now, so a record that is still running keeps running.
+
 An import either succeeds completely or changes nothing, so a failed Replace keeps your data.
 
 Avow refuses a backup whose format is newer than it knows. The format changed after 1.2.0, so 1.2.0
 and earlier can't read backups made by later versions; keep that in mind before going back to an
-older version. In the other direction, backups made by 0.6.0 or later can be imported. Older ones
-are refused, with a message that wrongly says they come from a newer version.
+older version. In the other direction, backups made by 0.2.0 or later can be imported; those made by
+0.1 can't.
+
+Backups from 1.2.0 or earlier don't say which facets and groups are archived, and those from before
+0.6.0 contain no groups at all. Merge leaves these as they are in Avow. After Replace, every facet
+and group is unarchived, and with a backup from before 0.6.0 you have no groups.
 
 ### Export to CSV
 

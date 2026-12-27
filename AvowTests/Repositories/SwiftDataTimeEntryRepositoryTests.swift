@@ -77,6 +77,19 @@ struct SwiftDataTimeEntryRepositoryTests {
         #expect(running == nil)
     }
 
+    @Test(arguments: [[0.0, 100.0], [100.0, 0.0]])
+    func fetchRunning_severalRunning_returnsLatestStart(starts: [TimeInterval]) throws {
+        let (repo, context) = try makeRepository()
+        for start in starts {
+            _ = makeEntry(in: context, startDate: Date(timeIntervalSinceReferenceDate: start))
+        }
+        try context.save()
+
+        let running = try repo.fetchRunning()
+
+        #expect(running?.startDate == Date(timeIntervalSinceReferenceDate: 100))
+    }
+
     @Test func update_changesStartDate() throws {
         let (repo, context) = try makeRepository()
         let entry = makeEntry(in: context, startDate: Date(timeIntervalSinceReferenceDate: 0))

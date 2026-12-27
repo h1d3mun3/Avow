@@ -246,7 +246,13 @@ struct SwiftDataTimeEntryRepository: TimeEntryRepository {
     }
 
     func fetchRunning() throws -> TimeEntry? {
-        try context.fetch(FetchDescriptor<TimeEntry>(predicate: #Predicate { $0.endDate == nil })).first
+        // There should be at most one; if not, the latest is the one the user started last.
+        var descriptor = FetchDescriptor<TimeEntry>(
+            predicate: #Predicate { $0.endDate == nil },
+            sortBy: [SortDescriptor(\.startDate, order: .reverse)]
+        )
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first
     }
 
     func update(_ entry: TimeEntry, start: Date, end: Date?) throws {

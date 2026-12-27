@@ -98,6 +98,14 @@ final class AppState {
         onActiveEntryChange?()
     }
 
+    /// Runs `work`, which may stop, start, change or delete entries behind AppState's back, then
+    /// picks up whatever is running afterwards.
+    func whileReleased(_ work: () -> Void) {
+        releaseActiveEntry()
+        work()
+        restoreActiveEntry()
+    }
+
     // MARK: - Restore state on launch
 
     /// Called once at launch to check if there's an unfinished entry
