@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import SwiftData
 
@@ -23,6 +24,7 @@ final class AppState {
     private let clock: any AppClock
     private let timeEntries: any TimeEntryRepository
     private var clockToken: ClockToken?
+    @ObservationIgnored private var deletionObserver: AnyCancellable?
 
     var isTracking: Bool {
         activeEntry != nil
@@ -104,6 +106,28 @@ final class AppState {
         releaseActiveEntry()
         work()
         restoreActiveEntry()
+    }
+
+    // MARK: - Deletion of the running entry
+
+    /// Releases the running entry once a save in `context` has deleted it, directly or by cascade
+    /// from its task or project, so that no delete path has to remember to. `context` must be the
+    /// one `activeEntry` belongs to, and be used on the main actor.
+    ///
+    /// This acts after the save. Bulk deletions still need `releaseActiveEntry()` beforehand.
+    func releaseActiveEntryWhenDeleted(from context: ModelContext) {
+        deletionObserver = NotificationCenter.default
+            .publisher(for: ModelContext.didSave, object: context)
+            .sink { [weak self] notification in
+                let key = ModelContext.NotificationKey.deletedIdentifiers.rawValue
+                let deleted = notification.userInfo?[key] as? [PersistentIdentifier] ?? []
+                // Delivered synchronously on the saving thread, which is the main one.
+                MainActor.assumeIsolated {
+                    guard let self, let entry = self.activeEntry,
+                          deleted.contains(entry.persistentModelID) else { return }
+                    self.releaseActiveEntry()
+                }
+            }
     }
 
     // MARK: - Restore state on launch

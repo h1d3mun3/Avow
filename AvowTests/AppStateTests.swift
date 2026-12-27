@@ -181,6 +181,85 @@ struct AppStateTests {
         #expect(appState.activeEntry?.id == running.id)
     }
 
+    // MARK: - releaseActiveEntryWhenDeleted
+
+    enum Deletion: CaseIterable { case entry, task, project, everything }
+
+    /// Tracks "Running" in a real store that also holds a finished entry. `restored` picks the
+    /// running entry up through a new context, as after a relaunch.
+    private func makeTrackingState(restored: Bool) throws -> (state: AppState, clock: ManualClock, context: ModelContext) {
+        let seedContext = try makeInMemoryContext()
+        let seed = Repositories(context: seedContext)
+        let task = try seed.task.add(named: "Running", to: try seed.project.create(named: "P"))
+        _ = try seed.timeEntry.add(task: task, start: .now.addingTimeInterval(-60), end: .now)
+        if restored { _ = try seed.timeEntry.start(task: task) }
+
+        let context = restored ? ModelContext(seedContext.container) : seedContext
+        let clock = ManualClock()
+        let state = AppState(clock: clock, timeEntries: Repositories(context: context).timeEntry)
+        state.releaseActiveEntryWhenDeleted(from: context)
+        if restored { state.restoreActiveEntry() } else { state.startTracking(task: task) }
+        return (state, clock, context)
+    }
+
+    @Test(arguments: Deletion.allCases, [false, true])
+    func deletingWhatIsTracked_endsTracking(_ deletion: Deletion, restored: Bool) throws {
+        let (appState, clock, context) = try makeTrackingState(restored: restored)
+        let repos = Repositories(context: context)
+        let running = try #require(appState.activeEntry)
+        var changes = 0
+        appState.onActiveEntryChange = { changes += 1 }
+
+        switch deletion {
+        case .entry: try repos.timeEntry.delete(running)
+        case .task: try repos.task.delete(try #require(try context.fetch(FetchDescriptor<Task>()).first))
+        case .project: try repos.project.delete(try #require(try context.fetch(FetchDescriptor<Project>()).first))
+        case .everything: try DataAdminService(context: context).deleteAllData()
+        }
+
+        #expect(appState.activeEntry == nil)
+        #expect(changes == 1)
+        let tickBefore = appState.tick
+        clock.advance()
+        #expect(appState.tick == tickBefore)
+    }
+
+    @Test(arguments: [false, true])
+    func deletingAnotherEntry_keepsTracking(restored: Bool) throws {
+        let (appState, clock, context) = try makeTrackingState(restored: restored)
+        let running = try #require(appState.activeEntry)
+        var changes = 0
+        appState.onActiveEntryChange = { changes += 1 }
+
+        let finished = try #require(try context.fetch(FetchDescriptor<TimeEntry>()).first { $0.endDate != nil })
+        try Repositories(context: context).timeEntry.delete(finished)
+
+        #expect(appState.activeEntry === running)
+        #expect(changes == 0)
+        let tickBefore = appState.tick
+        clock.advance()
+        #expect(appState.tick == tickBefore + 1)
+    }
+
+    @Test(arguments: [false, true])
+    func rollingBackDeletionOfRunningEntry_keepsTracking(restored: Bool) throws {
+        let (appState, clock, context) = try makeTrackingState(restored: restored)
+        let running = try #require(appState.activeEntry)
+        var changes = 0
+        appState.onActiveEntryChange = { changes += 1 }
+
+        context.delete(running)
+        context.rollback()
+        // A later save must not report the rolled-back deletion either.
+        _ = try Repositories(context: context).project.create(named: "Other")
+
+        #expect(appState.activeEntry === running)
+        #expect(changes == 0)
+        let tickBefore = appState.tick
+        clock.advance()
+        #expect(appState.tick == tickBefore + 1)
+    }
+
     // MARK: - whileReleased
 
     @Test func whileReleased_entryStoppedByWork_stopsTracking() throws {
