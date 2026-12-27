@@ -185,7 +185,7 @@ struct ExportServiceTests {
         #expect(decoded.version == 4)
         #expect(decoded.projects.isEmpty)
         #expect(decoded.facets.isEmpty)
-        #expect(decoded.projectGroups.isEmpty)
+        #expect(decoded.projectGroups?.isEmpty == true)
     }
 
     @Test func buildJSONData_includesProjectMetadata() throws {
@@ -318,8 +318,8 @@ struct ExportServiceTests {
         let data = try service.buildJSONData(from: [project], projectGroups: [group])
         let decoded = try decoder.decode(ExportSchema.self, from: data)
 
-        #expect(decoded.projectGroups.count == 1)
-        #expect(decoded.projectGroups[0].name == "Client A")
+        #expect(decoded.projectGroups?.count == 1)
+        #expect(decoded.projectGroups?[0].name == "Client A")
         #expect(decoded.projects[0].projectGroupIDs == [group.id])
     }
 
@@ -338,7 +338,7 @@ struct ExportServiceTests {
         let data = try service.buildJSONData(from: [project])
         let decoded = try decoder.decode(ExportSchema.self, from: data)
 
-        #expect(decoded.projectGroups.map(\.name) == ["Client A"])
+        #expect(decoded.projectGroups?.map(\.name) == ["Client A"])
     }
 
     @Test func buildJSONData_includesStandaloneProjectGroup() throws {
@@ -353,7 +353,7 @@ struct ExportServiceTests {
         let data = try service.buildJSONData(from: [], projectGroups: [group])
         let decoded = try decoder.decode(ExportSchema.self, from: data)
 
-        #expect(decoded.projectGroups.map(\.name) == ["solo"])
+        #expect(decoded.projectGroups?.map(\.name) == ["solo"])
     }
 
     @Test func buildJSONData_usesInjectedTimestamp() throws {

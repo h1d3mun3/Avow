@@ -181,6 +181,45 @@ struct AppStateTests {
         #expect(appState.activeEntry?.id == running.id)
     }
 
+    // MARK: - whileReleased
+
+    @Test func whileReleased_entryStoppedByWork_stopsTracking() throws {
+        let clock = ManualClock()
+        let fake = FakeTimeEntryRepository()
+        fake.running = TimeEntry(task: Task(name: "T", project: Project(name: "P")))
+        let appState = AppState(clock: clock, timeEntries: fake)
+        appState.restoreActiveEntry()
+
+        var duringWork: TimeEntry?
+        appState.whileReleased {
+            duringWork = appState.activeEntry
+            fake.running = nil
+        }
+
+        #expect(duringWork == nil)
+        #expect(appState.activeEntry == nil)
+        let tickBefore = appState.tick
+        clock.advance()
+        #expect(appState.tick == tickBefore)
+    }
+
+    @Test func whileReleased_entryStillRunning_keepsTrackingIt() throws {
+        let clock = ManualClock()
+        let fake = FakeTimeEntryRepository()
+        let running = TimeEntry(task: Task(name: "T", project: Project(name: "P")))
+        fake.running = running
+        let appState = AppState(clock: clock, timeEntries: fake)
+        appState.restoreActiveEntry()
+
+        appState.whileReleased {}
+
+        #expect(appState.activeEntry?.id == running.id)
+        #expect(fake.stoppedEntries.isEmpty)
+        let tickBefore = appState.tick
+        clock.advance()
+        #expect(appState.tick == tickBefore + 1)
+    }
+
     // MARK: - Silent failure (repository errors are swallowed)
 
     @Test func startTracking_whenStartThrows_leavesNoActiveEntry() throws {

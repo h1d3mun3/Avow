@@ -237,7 +237,7 @@ struct SettingsView: View {
             }
         }
         switch mode {
-        case .merge: runImport()
+        case .merge: appState.whileReleased(runImport)
         case .replace: withModelsReleased(runImport)
         }
     }
@@ -255,9 +255,7 @@ struct SettingsView: View {
     /// go of every model while `work` wipes the store.
     private func withModelsReleased(_ work: () -> Void) {
         navigation.whileUnloaded {
-            appState.releaseActiveEntry()
-            work()
-            appState.restoreActiveEntry()
+            appState.whileReleased(work)
         }
     }
 
