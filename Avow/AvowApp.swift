@@ -17,7 +17,6 @@ enum WindowID { static let dashboard = "dashboard"; static let dashboardTitle = 
 
 class AppDelegate: NSObject, NSApplicationDelegate {
     var openWindow: ((String) -> Void)?
-    var openSettings: (() -> Void)?
     var quickPanel: QuickPanelController?
     var menuBarStatus: MenuBarStatusController?
 
@@ -125,11 +124,9 @@ struct AvowApp: App {
 
 // Runs once at launch: wires openWindow into AppDelegate (so Dock icon clicks can reopen the
 // Dashboard window after it's been closed), and installs the global-hotkey quick panel and the
-// menu bar status item. Needs to live inside a Scene's content to access the openWindow and
-// openSettings actions.
+// menu bar status item. Needs to live inside a Scene's content to access the openWindow action.
 private struct AppLaunchSetup: View {
     @Environment(\.openWindow) private var openWindow
-    @Environment(\.openSettings) private var openSettings
     let appDelegate: AppDelegate
     let modelContainer: ModelContainer
     let repositories: Repositories
@@ -140,7 +137,6 @@ private struct AppLaunchSetup: View {
         Color.clear
             .onAppear { [appDelegate] in
                 appDelegate.openWindow = { id in openWindow(id: id) }
-                appDelegate.openSettings = { openSettings() }
                 openWindow(id: WindowID.dashboard)
 
                 if appDelegate.quickPanel == nil {
@@ -157,8 +153,7 @@ private struct AppLaunchSetup: View {
                         modelContainer: modelContainer,
                         repositories: repositories,
                         appState: appState,
-                        openDashboard: { [weak appDelegate] in appDelegate?.openWindow?(WindowID.dashboard) },
-                        openSettings: { [weak appDelegate] in appDelegate?.openSettings?() }
+                        openDashboard: { [weak appDelegate] in appDelegate?.openWindow?(WindowID.dashboard) }
                     )
                 }
             }

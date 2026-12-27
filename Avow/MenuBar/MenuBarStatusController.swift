@@ -16,7 +16,6 @@ final class MenuBarStatusController: NSObject, NSWindowDelegate {
     private let repositories: Repositories
     private let appState: AppState
     private let openDashboard: () -> Void
-    private let openSettings: () -> Void
 
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private var panel: NSPanel?
@@ -25,14 +24,12 @@ final class MenuBarStatusController: NSObject, NSWindowDelegate {
         modelContainer: ModelContainer,
         repositories: Repositories,
         appState: AppState,
-        openDashboard: @escaping () -> Void,
-        openSettings: @escaping () -> Void
+        openDashboard: @escaping () -> Void
     ) {
         self.modelContainer = modelContainer
         self.repositories = repositories
         self.appState = appState
         self.openDashboard = openDashboard
-        self.openSettings = openSettings
         super.init()
 
         configureButton()
@@ -140,7 +137,7 @@ final class MenuBarStatusController: NSObject, NSWindowDelegate {
     }
 
     private func makeHostingView() -> NSHostingView<some View> {
-        let root = MenuBarView(openDashboard: openDashboard, openSettings: openSettings)
+        let root = MenuBarView(openDashboard: openDashboard)
             .environment(appState)
             .environment(repositories)
             .modelContainer(modelContainer)
