@@ -23,8 +23,8 @@ later see how many hours went into which kind of work.
   panel (⌥⇧Space by default, from any app) and tracking starts. Choosing another task switches to
   it; there is nothing to set up or remember to start.
 - **Built for looking back.** The Overview shows total, weekly, and daily time with a per-project
-  breakdown, and the Calendar shows any day as a timeline of entries grouped by task. Facets label
-  kinds of work across projects, and project groups bundle projects for combined reporting.
+  breakdown, and the Calendar shows any day as a timeline of entries. Facets label kinds of work
+  across projects, and project groups bundle projects for combined reporting.
 - **Records stay exact.** Start and end times are stored at full precision. Rounding to whole
   minutes is a display setting only, so turning it on or off never changes the data. Any entry can
   be edited or deleted afterwards.
@@ -36,44 +36,30 @@ later see how many hours went into which kind of work.
   reasoning, and what would make it worth revisiting, is recorded in
   [`docs/decisions/`](docs/decisions/0001-no-color-coding.md).
 
-## Using Avow
+## Install
 
-- **Menu bar.** The status item shows the arc alone while idle, and the arc with the "now" point
-  and the elapsed time while tracking. Click it to pick a task, stop tracking, or open the
-  Dashboard.
-- **Quick panel.** The global shortcut opens a floating panel to search for a task and start it
-  without leaving the app you are in. Change the shortcut in **Settings > Shortcuts**.
-- **Dashboard.** Create projects and their tasks, reorder projects by dragging them in the sidebar,
-  move a task to another project by dragging its row onto that project, and archive finished ones
-  to keep the sidebar tidy without losing their time.
-- **Settings (⌘,).** Round displayed durations to minutes, export and import JSON backups, export CSV
-  reports, and reset all data.
+Avow needs a Mac with Apple silicon running macOS 26.0 or later.
 
-## Building
+Download the DMG from [Releases](https://github.com/h1d3mun3/Avow/releases), open it, and drag Avow
+to Applications.
 
-Requirements:
+## Getting started
 
-- A Mac with Apple silicon running macOS 26.0 or later (Intel Macs are not supported)
-- Xcode 26 or later
+1. **Create a task.** With the Dashboard open, press ⌘N, type a task and its project, such as
+   `Review notes @Client work`, and press Return. The project is created along with the task.
+2. **Declare it.** Click the arc in the menu bar and choose the task, or press ⌥⇧Space in any app,
+   type part of its name and press Return. The clock starts. Choose another task to switch, or the
+   same one to stop.
+3. **Look back.** Open the Dashboard: the Overview shows where the time went by project, and the
+   Calendar shows it day by day.
 
-```sh
-git clone https://github.com/h1d3mun3/Avow.git && cd Avow
+The [user guide](docs/guide.md) covers the rest: organizing with facets and groups, correcting
+records, backups, and [keyboard shortcuts](docs/guide.md#keyboard-shortcuts).
 
-# Build the app
-xcodebuild build -scheme Avow -destination 'platform=macOS'
+## Development
 
-# Run the tests
-xcodebuild test -scheme Avow -destination 'platform=macOS'
-```
-
-To build without a signing certificate, add `CODE_SIGNING_ALLOWED=NO` to the `xcodebuild` command.
-Opening `Avow.xcodeproj` in Xcode and running it (⌘R) works too.
-
-Two scripts support the app:
-
-- `scripts/gen_avow_icon.py` regenerates the app icon (`Avow/Resources/Avow.icon`), the menu bar
-  images and the `Now` color from the design values at the top of the file.
-- `scripts/package-dmg.sh` packages a signed, notarized `Avow.app` into a distributable DMG.
+To build Avow from source, run the tests or make a release, see
+[docs/development.md](docs/development.md).
 
 ## License
 
