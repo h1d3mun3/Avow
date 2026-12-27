@@ -48,8 +48,8 @@ Run both from the repository root.
 
 ## Release
 
-1. Compare what was merged since the last release with the [user guide](guide.md). If anything users
-   can see is missing or wrong, fix the guide first:
+1. On the updated `main`, compare what was merged since the last release with the
+   [user guide](guide.md). If anything users can see is missing or wrong, fix the guide first:
 
    ```sh
    git log --first-parent --merges --format='%s: %b' v<previous>..main
